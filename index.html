@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas - Cây Thông Lớp Mình</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #070e26;
+      overflow: hidden;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .controls {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      gap: 10px;
+    }
+
+    .controls button {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+      backdrop-filter: blur(8px);
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .controls button:hover {
+      background: rgba(255, 255, 255, 0.24);
+      transform: translateY(-1px);
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <button id="toggleMusicBtn">🎵 Bật nhạc Noel</button>
+    <button id="replayBtn">🔄 Chạy lại</button>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const toggleMusicBtn = document.getElementById("toggleMusicBtn");
+    const replayBtn = document.getElementById("replayBtn");
+
+    // ====== TÙY CHỈNH NỘI DUNG TẠI ĐÂY ======
+    const CREATOR_NAME = "Trần Văn Huy";
+    const TOP_HEADER = "✦ MERRY CHRISTMAS ✦";
+    const INTRO_TITLE = "Tặng cả lớp mình";
+    const INTRO_SUBTITLE = `Món quà Giáng Sinh của ${CREATOR_NAME}`;
+    const INTRO_NOTE = "✦ Chúc cả lớp một mùa Noel thật ấm áp ✦";
+
+    const FINAL_TOP_TITLE = "MERRY CHRISTMAS";
+    const FINAL_MAIN_NAME = "Nguyễn thị phương";
+    const FINAL_SUB_NOTE = "Cô giáo thân yêu • Trái tim rạng ngời của lớp";
+    const BOTTOM_SIGNATURE = `${CREATOR_NAME}  ♥  Gửi tặng cả lớp`;
+    const CREATOR_BADGE = `Người tạo: ${CREATOR_NAME}`;
+
+    // Danh sách lời chúc hiển thị luân phiên trên cây thông
+    const WISH_MESSAGES = [
+      "✦ Chúc cô giáo và cả lớp một mùa Giáng Sinh an lành, tràn ngập niềm vui! ✦",
+      "❄ Mong 47 thành viên luôn mạnh khỏe, học tập bứt phá và giữ mãi tình bạn đẹp! ❄",
+      "🎁 Chúc mọi điều ước đêm Noel của cả lớp đều thành hiện thực! 🎁"
+    ];
+
+    // 47 tên xếp theo hình tháp tam giác cân đối với tán cây thông:
+    // 1 + 2 + 3 + 4 + 4 + 5 + 6 + 6 + 7 + 9 = 47 tên
+    const NAME_ROWS = [
+      ["Phương Như"],
+      ["Đan Thi", "Dương Dụng"],
+      ["Bảo Châu", "Hoàng Liên", "Bảo Châu"],
+      ["Ngọc Linh", "Thuận", "Quang Quân", "Hà Linh"],
+      ["Gia Hưng", "Ánh Tuyết", "Bảo Chi", "Bảo Trâm"],
+      ["Minh Bảo", "Cẩm Linh", "Đan Dương", "Đức Tài", "Đức Tính"],
+      ["Thái Ân", "Hà Duyên", "Gia Hân", "Hà Tuyên", "Hải Yến", "Khánh Hưng"],
+      ["Lệ Ái", "Văn Kiên", "Dũng", "Thiên Tân", "Trường Thịnh", "Thái Huy"],
+      ["Nhật Hoàng", "Hoàng Quân", "Quang Ngọc", "Quỳnh Như", "Như Ý", "Thanh Huy", "Trà My"],
+      ["Trâm", "Đăng Đăng", "Diệu Linh", "Hữu Trung", "J Na", "Tuấn Khang", "Tuyết Như", "Vĩnh Khang", "Lớp Mình"]
+    ];
+    // =======================================
+
+    // ====== BỘ PHÁT NHẠC GIÁNG SINH TÍCH HỢP SẴN (KHÔNG CẦN FILE MP3 NGOÀI) ======
+    class ChristmasMusicPlayer {
+      constructor() {
+        this.ctx = null;
+        this.isPlaying = false;
+        this.timer = null;
+        this.noteIndex = 0;
+
+        const N = {
+          C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+          C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, R: 0
+        };
+
+        this.melody = [
+          // Jingle Bells
+          [N.E4, 0.28], [N.E4, 0.28], [N.E4, 0.56],
+          [N.E4, 0.28], [N.E4, 0.28], [N.E4, 0.56],
+          [N.E4, 0.28], [N.G4, 0.28], [N.C4, 0.40], [N.D4, 0.16], [N.E4, 0.90],
+          [N.R, 0.18],
+          [N.F4, 0.28], [N.F4, 0.28], [N.F4, 0.40], [N.F4, 0.16],
+          [N.F4, 0.28], [N.E4, 0.28], [N.E4, 0.28], [N.E4, 0.14], [N.E4, 0.14],
+          [N.E4, 0.28], [N.D4, 0.28], [N.D4, 0.28], [N.E4, 0.28], [N.D4, 0.52], [N.G4, 0.56],
+          [N.R, 0.22],
+          [N.E4, 0.28], [N.E4, 0.28], [N.E4, 0.56],
+          [N.E4, 0.28], [N.E4, 0.28], [N.E4, 0.56],
+          [N.E4, 0.28], [N.G4, 0.28], [N.C4, 0.40], [N.D4, 0.16], [N.E4, 0.90],
+          [N.R, 0.18],
+          [N.F4, 0.28], [N.F4, 0.28], [N.F4, 0.40], [N.F4, 0.16],
+          [N.F4, 0.28], [N.E4, 0.28], [N.E4, 0.28], [N.E4, 0.14], [N.E4, 0.14],
+          [N.G4, 0.28], [N.G4, 0.28], [N.F4, 0.28], [N.D4, 0.28], [N.C4, 0.95],
+          [N.R, 0.30],
+          // We Wish You a Merry Christmas
+          [N.D4, 0.30],
+          [N.G4, 0.30], [N.G4, 0.16], [N.A4, 0.16], [N.G4, 0.16], [N.F4, 0.16],
+          [N.E4, 0.30], [N.E4, 0.30], [N.E4, 0.30],
+          [N.A4, 0.30], [N.A4, 0.16], [N.B4, 0.16], [N.A4, 0.16], [N.G4, 0.16],
+          [N.F4, 0.30], [N.D4, 0.30], [N.D4, 0.30],
+          [N.B4, 0.30], [N.B4, 0.16], [N.C5, 0.16], [N.B4, 0.16], [N.A4, 0.16],
+          [N.G4, 0.30], [N.E4, 0.30], [N.D4, 0.16], [N.D4, 0.16],
+          [N.E4, 0.30], [N.A4, 0.30], [N.F4, 0.30], [N.G4, 0.85],
+          [N.R, 0.45]
+        ];
+      }
+
+      playTone(freq, duration) {
+        if (!this.ctx || freq <= 0) return;
+        const now = this.ctx.currentTime;
+
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = "sine";
+        osc2.type = "triangle";
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.frequency.setValueAtTime(freq * 2, now);
+
+        const subGain = this.ctx.createGain();
+        subGain.gain.setValueAtTime(0.18, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + duration * 1.45);
+
+        osc1.connect(gain);
+        osc2.connect(subGain);
+        subGain.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + duration * 1.5);
+        osc2.stop(now + duration * 1.5);
+      }
+
+      scheduleNext() {
+        if (!this.isPlaying) return;
+        const [freq, dur] = this.melody[this.noteIndex];
+        this.playTone(freq, dur);
+        this.noteIndex = (this.noteIndex + 1) % this.melody.length;
+        this.timer = setTimeout(() => this.scheduleNext(), dur * 1000);
+      }
+
+      async start() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === "suspended") {
+          await this.ctx.resume();
+        }
+        if (this.isPlaying) return;
+        this.isPlaying = true;
+        this.scheduleNext();
+        toggleMusicBtn.textContent = "🔊 Đang phát nhạc";
+      }
+
+      stop() {
+        this.isPlaying = false;
+        if (this.timer) clearTimeout(this.timer);
+        toggleMusicBtn.textContent = "🔇 Đã tắt nhạc";
+      }
+
+      async toggle() {
+        if (this.isPlaying) {
+          this.stop();
+        } else {
+          await this.start();
+        }
+      }
+    }
+
+    const musicPlayer = new ChristmasMusicPlayer();
+
+    toggleMusicBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      musicPlayer.toggle();
+    });
+
+    window.addEventListener(
+      "pointerdown",
+      () => {
+        if (!musicPlayer.isPlaying) {
+          musicPlayer.start();
+        }
+      },
+      { once: true }
+    );
+    // =========================================================================
+
+    let width = 0;
+    let height = 0;
+    let startTime = performance.now();
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    function resetAnimation() {
+      startTime = performance.now();
+    }
+
+    replayBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      resetAnimation();
+    });
+
+    const stars = Array.from({ length: 130 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.85,
+      r: 0.7 + Math.random() * 1.8,
+      twinkleSpeed: 1.5 + Math.random() * 3,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    const snowflakes = Array.from({ length: 120 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.2 + Math.random() * 2.8,
+      speedY: 0.03 + Math.random() * 0.06,
+      drift: 10 + Math.random() * 20,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    function clamp01(v) {
+      return Math.max(0, Math.min(1, v));
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - clamp01(t), 3);
+    }
+
+    function easeOutBack(t) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      const x = clamp01(t) - 1;
+      return 1 + c3 * Math.pow(x, 3) + c1 * Math.pow(x, 2);
+    }
+
+    function getTreeMetrics() {
+      const groundH = Math.max(66, height * 0.13);
+      const groundY = height - groundH + 8;
+      const cx = width * 0.5;
+      const maxTreeH = Math.min(height * 0.59, 445);
+      const trunkH = Math.max(24, maxTreeH * 0.10);
+      const treeTopY = groundY - maxTreeH - 12;
+      const foliageBottomY = groundY - trunkH - 8;
+      const baseMaxHalfW = Math.min(width * 0.34, maxTreeH * 0.56);
+
+      return { groundH, groundY, cx, maxTreeH, trunkH, treeTopY, foliageBottomY, baseMaxHalfW };
+    }
+
+    function drawSkyAndSnow(nowSec) {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+      skyGrad.addColorStop(0, "#091638");
+      skyGrad.addColorStop(0.65, "#152c63");
+      skyGrad.addColorStop(1, "#23468a");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      for (const s of stars) {
+        const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(nowSec * s.twinkleSpeed + s.phase));
+        ctx.beginPath();
+        ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 250, 220, ${alpha.toFixed(3)})`;
+        ctx.fill();
+      }
+
+      const treeReveal = clamp01((nowSec - 7.5) / 2.2);
+      if (treeReveal > 0) {
+        const moonX = Math.max(70, width * 0.13);
+        const moonY = Math.max(85, height * 0.15);
+        const moonR = Math.min(width, height) * 0.05;
+
+        ctx.save();
+        ctx.globalAlpha = treeReveal;
+        const glow = ctx.createRadialGradient(moonX, moonY, moonR * 0.4, moonX, moonY, moonR * 3.2);
+        glow.addColorStop(0, "rgba(255, 248, 210, 0.35)");
+        glow.addColorStop(1, "rgba(255, 248, 210, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, moonR * 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fff9dc";
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const { groundY } = getTreeMetrics();
+      const snowGrad = ctx.createLinearGradient(0, groundY - 8, 0, height);
+      snowGrad.addColorStop(0, "#ffffff");
+      snowGrad.addColorStop(1, "#dce9ff");
+      ctx.fillStyle = snowGrad;
+
+      ctx.beginPath();
+      ctx.moveTo(0, groundY + 4);
+      ctx.quadraticCurveTo(width * 0.25, groundY - 16, width * 0.55, groundY + 2);
+      ctx.quadraticCurveTo(width * 0.8, groundY + 14, width, groundY - 8);
+      ctx.lineTo(width, height);
+      ctx.lineTo(0, height);
+      ctx.closePath();
+      ctx.fill();
+
+      for (const f of snowflakes) {
+        const yPos = ((f.y + nowSec * f.speedY) % 1) * height;
+        const xPos = f.x * width + Math.sin(nowSec * 1.4 + f.phase) * f.drift;
+        ctx.beginPath();
+        ctx.arc(xPos, yPos, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.fill();
+      }
+    }
+
+    function drawGiftBox(cx, cy, size, lidLift = 0) {
+      const boxW = size;
+      const boxH = size * 0.82;
+      const x = cx - boxW / 2;
+      const y = cy - boxH;
+
+      ctx.fillStyle = "#e63946";
+      ctx.beginPath();
+      ctx.roundRect(x, y, boxW, boxH, 6);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(cx - boxW * 0.09, y, boxW * 0.18, boxH);
+      ctx.fillRect(x, y + boxH * 0.36, boxW, boxH * 0.14);
+
+      const lidH = boxH * 0.24;
+      const lidW = boxW * 1.1;
+      const lidX = cx - lidW / 2;
+      const lidY = y - lidH * 0.65 - lidLift;
+
+      ctx.fillStyle = "#ff4d5a";
+      ctx.beginPath();
+      ctx.roundRect(lidX, lidY, lidW, lidH, 5);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(cx - lidW * 0.08, lidY, lidW * 0.16, lidH);
+
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = Math.max(2.5, size * 0.05);
+      ctx.beginPath();
+      ctx.ellipse(cx - lidW * 0.14, lidY - lidH * 0.25, lidW * 0.13, lidH * 0.3, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(cx + lidW * 0.14, lidY - lidH * 0.25, lidW * 0.13, lidH * 0.3, 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function drawSnowman(x, groundY, scale) {
+      ctx.save();
+      ctx.translate(x, groundY);
+      ctx.scale(scale, scale);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(0, -26, 26, 0, Math.PI * 2);
+      ctx.arc(0, -64, 19, 0, Math.PI * 2);
+      ctx.arc(0, -92, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#1d2d44";
+      ctx.beginPath();
+      ctx.arc(-5, -95, 1.8, 0, Math.PI * 2);
+      ctx.arc(5, -95, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#f77f00";
+      ctx.beginPath();
+      ctx.moveTo(0, -91);
+      ctx.lineTo(13, -88);
+      ctx.lineTo(0, -86);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#e63946";
+      ctx.fillRect(-13, -80, 26, 6);
+      ctx.fillRect(4, -76, 6, 14);
+
+      ctx.restore();
+    }
+
+    function drawChristmasTree(nowSec, treeProgress) {
+      if (treeProgress <= 0.01) return;
+
+      const m = getTreeMetrics();
+      const ease = easeOutCubic(treeProgress);
+      const treeH = m.maxTreeH * ease;
+      const treeTopY = m.groundY - treeH - 12;
+      const cx = m.cx;
+
+      ctx.save();
+      ctx.globalAlpha = clamp01(treeProgress * 1.4);
+
+      const trunkW = Math.max(28, treeH * 0.11);
+      const trunkH = m.trunkH * ease;
+      ctx.fillStyle = "#6f4518";
+      ctx.fillRect(cx - trunkW / 2, m.groundY - trunkH, trunkW, trunkH);
+
+      const tiers = 4;
+      const baseMaxHalfW = m.baseMaxHalfW;
+
+      for (let i = 0; i < tiers; i++) {
+        const t0 = i / tiers;
+        const t1 = (i + 1.32) / tiers;
+        const topY = treeTopY + t0 * (treeH - trunkH * 0.65);
+        const botY = treeTopY + t1 * (treeH - trunkH * 0.65);
+        const halfW = baseMaxHalfW * (0.38 + i * 0.21);
+
+        const grad = ctx.createLinearGradient(cx, topY, cx, botY);
+        grad.addColorStop(0, "#2d936c");
+        grad.addColorStop(1, "#14532d");
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(cx, topY);
+        ctx.lineTo(cx + halfW, botY);
+        ctx.lineTo(cx - halfW, botY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const starY = treeTopY - 8;
+      const starR = Math.max(14, treeH * 0.042);
+      ctx.save();
+      ctx.translate(cx, starY);
+      ctx.rotate(Math.sin(nowSec * 2) * 0.12);
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? starR : starR * 0.45;
+        const angle = (i * Math.PI) / 5 - Math.PI / 2;
+        const px = Math.cos(angle) * r;
+        const py = Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      const ornamentColors = ["#ff595e", "#ffca3a", "#8ac926", "#1982c4", "#ff924c"];
+      const totalLights = 32;
+      for (let i = 0; i < totalLights; i++) {
+        const frac = (i + 1) / (totalLights + 1);
+        const ly = treeTopY + frac * (treeH - trunkH - 12) + 14;
+        const maxSpread = baseMaxHalfW * (0.16 + frac * 0.8);
+        const lx = cx + Math.sin(i * 2.45) * maxSpread * 0.92;
+        const blink = 0.45 + 0.55 * Math.sin(nowSec * 4.2 + i * 0.9);
+
+        ctx.beginPath();
+        ctx.arc(lx, ly, 4, 0, Math.PI * 2);
+        ctx.fillStyle = ornamentColors[i % ornamentColors.length];
+        ctx.globalAlpha = clamp01(treeProgress) * blink;
+        ctx.fill();
+      }
+
+      ctx.globalAlpha = clamp01(treeProgress * 1.4);
+
+      const giftSize = Math.max(28, treeH * 0.085);
+      drawGiftBox(cx - giftSize * 1.4, m.groundY, giftSize * 0.95);
+      drawGiftBox(cx + giftSize * 0.15, m.groundY, giftSize * 1.08);
+      drawGiftBox(cx + giftSize * 1.5, m.groundY, giftSize * 0.88);
+
+      if (width > 640) {
+        const snowmanX = Math.min(width - 55, cx + baseMaxHalfW + Math.min(75, width * 0.08));
+        drawSnowman(snowmanX, m.groundY, Math.min(0.95, width / 1200));
+      }
+
+      ctx.restore();
+    }
+
+    function drawNameBadges(nowSec, namesProgress) {
+      if (namesProgress <= 0) return;
+
+      const m = getTreeMetrics();
+      const cx = m.cx;
+      const totalRows = NAME_ROWS.length;
+
+      const topPadding = m.maxTreeH * 0.13;
+      const startY = m.treeTopY + topPadding;
+      const usableHeight = Math.max(150, m.foliageBottomY - startY - 6);
+      const rowHeight = usableHeight / totalRows;
+
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const badgeColors = [
+        "#e63946",
+        "#2a9d8f",
+        "#e76f51",
+        "#3a86ff",
+        "#8338ec",
+        "#d62828"
+      ];
+
+      NAME_ROWS.forEach((row, rIdx) => {
+        const rowDelay = (rIdx / totalRows) * 0.78;
+        const localT = clamp01((namesProgress - rowDelay) / 0.25);
+        if (localT <= 0) return;
+
+        const scale = easeOutBack(localT);
+        const y = startY + (rIdx + 0.5) * rowHeight;
+
+        const tierFrac = (rIdx + 1) / totalRows;
+        const maxRowAllowedW = Math.min(
+          width * 0.94,
+          m.baseMaxHalfW * 2 * (0.28 + tierFrac * 0.88)
+        );
+
+        let gap = Math.min(7, width * 0.006);
+        let fontSize = Math.max(9.5, Math.min(12.5, rowHeight * 0.46));
+        ctx.font = `600 ${fontSize}px "Segoe UI", sans-serif`;
+
+        let widths = row.map((name) => Math.max(42, ctx.measureText(name).width + 12));
+        let totalW = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, row.length - 1);
+
+        if (totalW > maxRowAllowedW) {
+          const ratio = maxRowAllowedW / totalW;
+          fontSize = Math.max(8.5, fontSize * ratio);
+          gap = Math.max(3, gap * ratio);
+          ctx.font = `600 ${fontSize}px "Segoe UI", sans-serif`;
+          widths = row.map((name) => Math.max(32, ctx.measureText(name).width + 9));
+          totalW = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, row.length - 1);
+        }
+
+        let curX = cx - totalW / 2;
+
+        row.forEach((name, nIdx) => {
+          const bw = widths[nIdx];
+          const bh = Math.min(20, rowHeight * 0.78);
+          const bx = curX + bw / 2;
+          curX += bw + gap;
+
+          ctx.save();
+          ctx.translate(bx, y);
+          ctx.scale(scale, scale);
+          ctx.globalAlpha = clamp01(localT * 1.4);
+
+          ctx.fillStyle = badgeColors[(rIdx + nIdx) % badgeColors.length];
+          ctx.beginPath();
+          ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 5);
+          ctx.fill();
+
+          ctx.strokeStyle = "rgba(255,255,255,0.45)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(name, 0, 0.5);
+          ctx.restore();
+        });
+      });
+
+      ctx.restore();
+    }
+
+    function drawTexts(nowSec) {
+      const cx = width * 0.5;
+      ctx.save();
+      ctx.textAlign = "center";
+
+      ctx.font = `700 ${Math.max(14, Math.min(22, width * 0.023))}px "Segoe UI", sans-serif`;
+      ctx.fillStyle = "#ffd166";
+      ctx.fillText(TOP_HEADER, cx, Math.max(32, height * 0.05));
+
+      if (nowSec < 8.2) {
+        const fadeOut = nowSec > 7.2 ? 1 - clamp01((nowSec - 7.2) / 1.0) : 1;
+        ctx.globalAlpha = fadeOut;
+
+        const lidLift = nowSec > 5.8 ? easeOutCubic((nowSec - 5.8) / 1.4) * 26 : 0;
+        drawGiftBox(cx, height * 0.34, Math.min(96, width * 0.13), lidLift);
+
+        ctx.font = `700 ${Math.max(22, Math.min(38, width * 0.042))}px "Segoe UI", sans-serif`;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(INTRO_TITLE, cx, height * 0.45);
+
+        ctx.font = `600 ${Math.max(18, Math.min(30, width * 0.033))}px "Segoe UI", sans-serif`;
+        ctx.fillStyle = "#ffccd5";
+        ctx.fillText(INTRO_SUBTITLE, cx, height * 0.53);
+
+        ctx.font = `500 ${Math.max(14, Math.min(22, width * 0.024))}px "Segoe UI", sans-serif`;
+        ctx.fillStyle = "#bde0fe";
+        ctx.fillText(INTRO_NOTE, cx, height * 0.61);
+      } else {
+        const reveal = easeOutCubic((nowSec - 8.2) / 1.2);
+        ctx.globalAlpha = reveal;
+
+        ctx.font = `700 ${Math.max(13, Math.min(20, width * 0.022))}px "Segoe UI", sans-serif`;
+        ctx.fillStyle = "#ffd166";
+        ctx.fillText(FINAL_TOP_TITLE, cx, Math.max(54, height * 0.085));
+
+        ctx.font = `700 ${Math.max(19, Math.min(32, width * 0.034))}px "Segoe UI", sans-serif`;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(FINAL_MAIN_NAME, cx, Math.max(80, height * 0.128));
+
+        ctx.font = `500 ${Math.max(12, Math.min(16.5, width * 0.0185))}px "Segoe UI", sans-serif`;
+        ctx.fillStyle = "#e2eafc";
+        ctx.fillText(FINAL_SUB_NOTE, cx, Math.max(102, height * 0.16));
+
+        // Lời chúc đổi luân phiên mỗi 4.5 giây
+        if (WISH_MESSAGES.length > 0) {
+          const cycleSec = 4.5;
+          const activeSec = Math.max(0, nowSec - 8.2);
+          const msgIdx = Math.floor(activeSec / cycleSec) % WISH_MESSAGES.length;
+          const phase = (activeSec % cycleSec) / cycleSec;
+          const wishAlpha = phase < 0.15 ? phase / 0.15 : phase > 0.85 ? (1 - phase) / 0.15 : 1;
+
+          ctx.save();
+          ctx.globalAlpha = reveal * clamp01(wishAlpha);
+          ctx.font = `600 ${Math.max(11.5, Math.min(16, width * 0.018))}px "Segoe UI", sans-serif`;
+          ctx.fillStyle = "#ffe599";
+          ctx.fillText(WISH_MESSAGES[msgIdx], cx, Math.max(124, height * 0.192));
+          ctx.restore();
+        }
+
+        ctx.font = `600 ${Math.max(13, Math.min(21, width * 0.023))}px "Segoe UI", sans-serif`;
+        ctx.fillStyle = "#ffe5ec";
+        ctx.fillText(BOTTOM_SIGNATURE, cx, height - Math.max(18, height * 0.03));
+
+        ctx.textAlign = "left";
+        ctx.font = `600 ${Math.max(11, Math.min(14, width * 0.015))}px "Segoe UI", sans-serif`;
+        ctx.fillStyle = "rgba(255, 248, 220, 0.85)";
+        ctx.fillText(CREATOR_BADGE, 18, height - Math.max(18, height * 0.03));
+      }
+
+      ctx.restore();
+    }
+
+    function render(now) {
+      const elapsedSec = (now - startTime) / 1000;
+      const nowSec = now / 1000;
+
+      drawSkyAndSnow(nowSec);
+      drawTexts(elapsedSec);
+
+      const treeProgress = clamp01((elapsedSec - 7.3) / 2.0);
+      drawChristmasTree(nowSec, treeProgress);
+
+      const namesProgress = clamp01((elapsedSec - 9.2) / 11.5);
+      drawNameBadges(nowSec, namesProgress);
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
